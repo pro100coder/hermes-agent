@@ -11,6 +11,7 @@ import {
   recentInterruptRemainingMs
 } from '@/app/session/hooks/use-prompt-actions/utils'
 import { sessionCreatedThisRun } from '@/app/session/hooks/use-session-actions/created-this-run'
+import { prewarmRecentTailsAfter } from '@/app/session/hooks/use-session-actions/transcript-tail-prewarm'
 import { preserveLocalPendingTurnMessages } from '@/app/session/hooks/use-session-actions/utils'
 import { getLatestSessionMessages, type ProfileScope } from '@/hermes'
 import {
@@ -1220,7 +1221,9 @@ export function useBackgroundSync({
 
     void refreshCurrentModel()
     void refreshActiveProfile()
-    void refreshSessions()
+    // A (re)connect can follow turns this window never heard about: warm the
+    // recent rows so the first switch after it paints from cache.
+    prewarmRecentTailsAfter(refreshSessions())
 
     // A RELATIVE workspace cwd (config `terminal.cwd: .`) renders as "." in the
     // file tree header — resolve it to the backend's absolute path once.
@@ -1432,7 +1435,8 @@ export function useBackgroundSync({
 
     const run = () => {
       lastRunAt = Date.now()
-      void refreshSessions()
+      // This build's sessions.changed names no rows: warm the most recent once the list is current.
+      prewarmRecentTailsAfter(refreshSessions())
       void refreshMessagingSessions()
 
       // Archived sessions use their own capped query. Reload it only while the
